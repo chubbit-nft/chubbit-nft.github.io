@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffffff">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="CHuBBiTプライス">
 <title>CHuBBiT（A〜F）</title>
 <style>
 :root{color-scheme:light;--ink:#17211d;--muted:#718078;--line:#e5ebe7;--green:#168653;--bg:#f5f8f6}
@@ -88,7 +90,7 @@ function setMode(m){
 }
 function calc(){
  const u=$('usdt').value===''?0:Number($('usdt').value), fx=Number($('fx').value), i=Number($('stage').value);
- const need=base[i]*1.085, tier=Math.floor(fx), row=mode==='mongol'?mult.map(k=>(157000+(tier-135)*1000)*k):table[tier];
+ const need=base[i]*1.085+(mode==='mongol'?0:200), tier=Math.floor(fx), row=mode==='mongol'?mult.map(k=>(157000+(tier-135)*1000)*k):table[tier];
  $('required').textContent=usd(need);
  let msg='';
  if(!Number.isFinite(u)||u<0)msg='保有USDTは0以上で入力してください';
