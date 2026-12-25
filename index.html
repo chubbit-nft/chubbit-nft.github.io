@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>CHuBBiT（A〜F）</title>
+<style>
+:root{color-scheme:light;--ink:#17211d;--muted:#718078;--line:#e5ebe7;--green:#168653;--bg:#f5f8f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);padding:24px 16px}
+main{max-width:440px;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:22px;padding:24px 20px;box-shadow:0 8px 28px rgba(20,50,35,.06)}
+header{text-align:center;margin-bottom:24px}
+h1{font-size:23px;letter-spacing:.2px;margin:0 0 5px}
+header p{font-size:13px;color:var(--muted);margin:0}
+label{display:block;font-size:14px;font-weight:650;margin:18px 0 8px}
+input,select{width:100%;height:52px;border:1px solid #dce5df;border-radius:12px;padding:0 14px;font-size:18px;background:#fff;color:var(--ink);outline:none}
+input:focus,select:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(22,134,83,.10)}
+.result{margin-top:24px;background:var(--bg);border-radius:16px;padding:20px 16px;text-align:center}
+.result .caption{font-size:13px;color:var(--muted);font-weight:600}
+#amount{font-size:34px;line-height:1.25;font-weight:800;color:var(--green);margin:8px 0 18px;letter-spacing:-.7px}
+.detail{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:12px;margin-top:10px;font-size:13px}
+.detail span{color:var(--muted)}
+.detail strong{font-size:14px;text-align:right}
+button{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:14px;font-weight:650;margin-top:16px;color:var(--ink)}
+.note{text-align:center;color:var(--muted);font-size:11px;line-height:1.6;margin:16px 2px 0}
+.error{font-size:12px;color:#b54735;min-height:16px;margin-top:8px;text-align:center}
+.rate-status{font-size:12px;color:var(--muted);margin-top:7px;min-height:16px}
+.rate-status strong{color:var(--green)}
+.rate-actions{display:flex;gap:8px;margin-top:8px}.rate-actions button{margin:0;height:40px;flex:1;font-size:13px}.rate-actions button.primary{background:#168653;color:#fff;border-color:#168653}
+.tabs{display:flex;gap:8px;margin-bottom:20px}.tabs button{margin:0;flex:1;padding:0 4px}.tabs button[aria-pressed="true"]{background:#168653;border-color:#168653;color:#fff}
+</style>
+</head>
+<body>
+<main>
+<nav class="tabs"><button type="button" data-mode="af">CHuBBiT（A〜F）</button><button type="button" data-mode="mongol">Mongol CHuBBiT</button></nav>
+<header><h1 id="title">CHuBBiT（A〜F）</h1><p>必要資金シミュレーター</p></header>
+
+<label for="stage">購入ステージ</label>
+<select id="stage">
+<option value="0">STAGE 2（$3,000）</option>
+<option value="1">STAGE 3（$5,000）</option>
+<option value="2">STAGE 4（$10,000）</option>
+<option value="3">STAGE 5（$20,000）</option>
+<option value="4">STAGE 6（$30,000）</option>
+<option value="5">STAGE 7（$50,000）</option>
+<option value="6">STAGE 8（$75,000）</option>
+<option value="7">STAGE 9（$100,000）</option>
+<option value="8">STAGE 10（$200,000）</option>
+<option value="9">STAGE 11（$500,000）</option>
+</select>
+
+<label for="usdt">保有USDT</label>
+<input id="usdt" type="number" inputmode="decimal" min="0" step="any" value="0" placeholder="例:500">
+
+<label for="fx">USDT/JPY</label>
+<input id="fx" type="number" inputmode="decimal" min="135" max="200" step="any" placeholder="リアルタイム価格を取得中…">
+<div class="rate-status" id="rateStatus">レートを自動取得中…</div>
+<div class="rate-actions"><button type="button" class="primary" id="reconnect">自動接続を再試行</button><button type="button" id="manual">手入力モード</button></div>
+
+<section class="result" aria-live="polite">
+<div class="caption">不足する日本円</div>
+<div id="amount">—</div>
+<div class="detail"><span>日本円購入価格</span><strong id="yen">—</strong></div>
+<div class="detail"><span>必要USDT（手数料込み）</span><strong id="required">—</strong></div>
+</section>
+<div class="error" id="error"></div>
+<button type="button" id="reset">入力をリセット</button>
+<p class="note">USDT/JPYは取引所から自動取得します。TRANS EXCHANGEから取れない場合はCoinGeckoの価格を表示します（取引所のレートとは差が出ることがあります）。手入力も可能です。<br>価格表の円台区分を適用。日本円価格には8.5%手数料が含まれています。不足する日本円は100円未満を切り捨てます。</p>
+</main>
+<script>
+const afBase=[3000, 5000, 10000, 20000, 30000, 50000, 75000, 100000, 200000, 500000];
+const table={"135":[500000,814000,1599000,3169000,4739000,7879000,11804000,15729000,31429000,78529000],"136":[504000,820000,1610000,3190000,4770000,7930000,11880000,15830000,31630000,79030000],"137":[507000,825000,1620000,3210000,4800000,7980000,11955000,15930000,31830000,79530000],"138":[510000,830000,1630000,3230000,4830000,8030000,12030000,16030000,32030000,80030000],"139":[513000,835000,1640000,3250000,4860000,8080000,12105000,16130000,32230000,80530000],"140":[516000,840000,1650000,3270000,4890000,8130000,12180000,16230000,32430000,81030000],"141":[520000,846000,1661000,3291000,4921000,8181000,12256000,16331000,32631000,81531000],"142":[523000,851000,1671000,3311000,4951000,8231000,12331000,16431000,32831000,82031000],"143":[526000,856000,1681000,3331000,4981000,8281000,12406000,16531000,33031000,82531000],"144":[529000,861000,1691000,3351000,5011000,8331000,12481000,16631000,33231000,83031000],"145":[532000,866000,1701000,3371000,5041000,8381000,12556000,16731000,33431000,83531000],"146":[536000,872000,1712000,3392000,5072000,8432000,12632000,16832000,33632000,84032000],"147":[539000,877000,1722000,3412000,5102000,8482000,12707000,16932000,33832000,84532000],"148":[542000,882000,1732000,3432000,5132000,8532000,12782000,17032000,34032000,85032000],"149":[545000,887000,1742000,3452000,5162000,8582000,12857000,17132000,34232000,85532000],"150":[548000,892000,1752000,3472000,5192000,8632000,12932000,17232000,34432000,86032000],"151":[552000,898000,1763000,3493000,5223000,8683000,13008000,17333000,34633000,86533000],"152":[555000,903000,1773000,3513000,5253000,8733000,13083000,17433000,34833000,87033000],"153":[558000,908000,1783000,3533000,5283000,8783000,13158000,17533000,35033000,87533000],"154":[561000,913000,1793000,3553000,5313000,8833000,13233000,17633000,35233000,88033000],"155":[564000,918000,1803000,3573000,5343000,8883000,13308000,17733000,35433000,88533000],"156":[568000,924000,1814000,3594000,5374000,8934000,13384000,17834000,35634000,89034000],"157":[571000,929000,1824000,3614000,5404000,8984000,13459000,17934000,35834000,89534000],"158":[574000,934000,1834000,3634000,5434000,9034000,13534000,18034000,36034000,90034000],"159":[577000,939000,1844000,3654000,5464000,9084000,13609000,18134000,36234000,90534000],"160":[580000,944000,1854000,3674000,5494000,9134000,13684000,18234000,36434000,91034000],"161":[584000,950000,1865000,3695000,5525000,9185000,13760000,18335000,36635000,91535000],"162":[587000,955000,1875000,3715000,5555000,9235000,13835000,18435000,36835000,92035000],"163":[590000,960000,1885000,3735000,5585000,9285000,13910000,18535000,37035000,92535000],"164":[593000,965000,1895000,3755000,5615000,9335000,13985000,18635000,37235000,93035000],"165":[596000,970000,1905000,3775000,5645000,9385000,14060000,18735000,37435000,93535000],"166":[600000,976000,1916000,3796000,5676000,9436000,14136000,18836000,37636000,94036000],"167":[603000,981000,1926000,3816000,5706000,9486000,14211000,18936000,37836000,94536000],"168":[606000,986000,1936000,3836000,5736000,9536000,14286000,19036000,38036000,95036000],"169":[609000,991000,1946000,3856000,5766000,9586000,14361000,19136000,38236000,95536000],"170":[612000,996000,1956000,3876000,5796000,9636000,14436000,19236000,38436000,96036000]};
+const $=id=>document.getElementById(id);
+const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
+const usd=n=>'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
+let socket=null, reconnectTimer=null, staleTimer=null, reconnectCount=0, manualMode=false, userClosed=false, lastWsAt=0, fallbackTimer=null, sourceNote='';
+const mongolBase=[1000,3000,5000,10000,20000,30000,50000,75000,100000,200000,500000];
+const mult=[1,3,5,10,20,30,50,75,100,200,500];
+let mode='af', base=afBase;
+function setMode(m){
+ mode=m==='mongol'?'mongol':'af';base=mode==='mongol'?mongolBase:afBase;
+ const first=mode==='mongol'?1:2;
+ $('stage').innerHTML=base.map((v,i)=>'<option value="'+i+'">STAGE '+(i+first)+'（$'+v.toLocaleString('en-US')+'）</option>').join('');
+ $('title').textContent=document.title=mode==='mongol'?'Mongol CHuBBiT':'CHuBBiT（A〜F）';
+ document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+ calc();
+}
+function calc(){
+ const u=$('usdt').value===''?0:Number($('usdt').value), fx=Number($('fx').value), i=Number($('stage').value);
+ const need=base[i]*1.085, tier=Math.floor(fx), row=mode==='mongol'?mult.map(k=>(157000+(tier-135)*1000)*k):table[tier];
+ $('required').textContent=usd(need);
+ let msg='';
+ if(!Number.isFinite(u)||u<0)msg='保有USDTは0以上で入力してください';
+ else if($('fx').value==='')msg='USDT/JPYレートを入力するか、取得をお待ちください';
+ else if(!row)msg='価格表は135〜170円台までです';
+ $('error').textContent=msg;
+ if(msg){$('amount').textContent='—';$('yen').textContent='—';return;}
+ const price=row[i];
+ $('amount').textContent=yen(Math.floor(Math.max(0,price*(1-u/need))/100)*100);$('yen').textContent=yen(price);
+}
+function setStatus(message, ok=false){if(manualMode)sourceNote='';else if(!ok&&sourceNote&&!message.startsWith(sourceNote))message=sourceNote+'／'+message;$('rateStatus').innerHTML=ok?'<strong>'+message+'</strong>':message;}
+function closeSocket(){if(socket){socket.onclose=null;try{socket.close()}catch(e){}socket=null;}}
+function scheduleReconnect(){
+ if(manualMode||userClosed||reconnectTimer)return;
+ const delay=Math.min(60000,5000*Math.pow(2,Math.min(reconnectCount,3)));
+ setStatus('接続が切れました。'+Math.round(delay/1000)+'秒後に自動再接続します');
+ reconnectTimer=setTimeout(()=>{reconnectTimer=null;connectRateFeed()},delay);
+}
+function extractPrice(msg){
+ const candidates=[];
+ function walk(v){
+   if(!v)return;
+   if(Array.isArray(v)){v.forEach(walk);return;}
+   if(typeof v==='object'){
+     if(Number(v.price)>0 && (!v.symbol || v.symbol==='USDT-JPY' || v.market==='USDT-JPY')) candidates.push(v);
+     Object.keys(v).forEach(k=>{if(k==='data'||k==='result'||k==='trades'||k==='trade')walk(v[k]);});
+   }
+ }
+ walk(msg);
+ if(!candidates.length)return null;
+ candidates.sort((a,b)=>(Number(b.timestamp||b.time)||0)-(Number(a.timestamp||a.time)||0));
+ return Number(candidates[0].price);
+}
+async function fetchCoinGecko(){
+ if(manualMode || (Date.now()-lastWsAt)<60*1000)return;
+ try{
+   const res=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=tether&vs_currencies=jpy&include_last_updated_at=true',{cache:'no-store'});
+   if(!res.ok)throw new Error('HTTP '+res.status);
+   const data=await res.json();
+   const rate=Number(data.tether&&data.tether.jpy);
+   if(!Number.isFinite(rate)||rate<=0)throw new Error('invalid rate');
+   if(manualMode || (Date.now()-lastWsAt)<60*1000)return;
+   $('fx').value=rate.toFixed(4);
+   const t=new Date(data.tether.last_updated_at*1000).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+   sourceNote='CoinGeckoのUSDT/JPY：¥'+rate.toLocaleString('ja-JP',{maximumFractionDigits:4})+'（'+t+'時点）';
+   setStatus(sourceNote,true);
+   calc();
+ }catch(e){
+   if(!$('fx').value)setStatus('自動取得できません。レートを手入力してください');
+   else if(sourceNote)setStatus(sourceNote+'／更新に失敗');
+ }
+}
+function connectRateFeed(){
+ if(manualMode)return;
+ clearInterval(fallbackTimer);
+ fallbackTimer=setInterval(fetchCoinGecko,2*60*1000);
+ fetchCoinGecko();
+ clearTimeout(reconnectTimer);clearTimeout(staleTimer);userClosed=false;reconnectCount++;
+ setStatus('トランスエクスチェンジに接続中…（'+reconnectCount+'回目）');
+ closeSocket();
+ try{
+   socket=new WebSocket('wss://ws.trans-exchange.com/ws/spot');
+   socket.onopen=()=>{
+     setStatus('接続しました。価格データを待っています…');
+     try{socket.send(JSON.stringify({op:'subscribe',args:['tradeHistoryApi:USDT-JPY']}));}
+     catch(e){setStatus('購読リクエストに失敗しました');}
+     clearTimeout(staleTimer);
+     staleTimer=setTimeout(()=>{if(socket&&socket.readyState===WebSocket.OPEN){setStatus('価格データが届きません。接続を更新します…');socket.close();}},20000);
+   };
+   socket.onmessage=(event)=>{
+     let msg;try{msg=JSON.parse(event.data)}catch(e){return;}
+     const price=extractPrice(msg);if(!price||!Number.isFinite(price))return;
+     clearTimeout(staleTimer);reconnectCount=0;lastWsAt=Date.now();sourceNote='';
+     $('fx').value=price.toFixed(4);
+     setStatus('TRANS EXCHANGEから取得中：¥'+price.toLocaleString('ja-JP',{maximumFractionDigits:4}),true);
+     calc();
+   };
+   socket.onerror=()=>setStatus('通信エラー。自動で再接続します…');
+   socket.onclose=(event)=>{
+     socket=null;clearTimeout(staleTimer);
+     if(!manualMode&&!userClosed){setStatus('切断されました（コード '+event.code+'）。再接続します…');scheduleReconnect();}
+   };
+ }catch(e){scheduleReconnect();}
+}
+['usdt','stage'].forEach(id=>$(id).addEventListener('input',calc));
+$('fx').addEventListener('input',()=>{manualMode=true;clearTimeout(reconnectTimer);clearInterval(fallbackTimer);closeSocket();setStatus('手入力モード：入力したレートで計算します');$('manual').textContent='自動取得に戻す';calc();});
+$('manual').addEventListener('click',()=>{manualMode=!manualMode;if(manualMode){clearTimeout(reconnectTimer);clearInterval(fallbackTimer);closeSocket();setStatus('手入力モード：レートを直接入力できます');$('manual').textContent='自動取得に戻す';}else{$('manual').textContent='手入力モード';reconnectCount=0;connectRateFeed();}});
+$('reconnect').addEventListener('click',()=>{manualMode=false;$('manual').textContent='手入力モード';reconnectCount=0;userClosed=false;lastWsAt=0;clearTimeout(reconnectTimer);closeSocket();connectRateFeed();});
+$('reset').addEventListener('click',()=>{$('usdt').value='0';$('stage').value='0';calc();$('usdt').focus()});
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{history.replaceState(null,'','#'+b.dataset.mode);setMode(b.dataset.mode)}));
+window.addEventListener('hashchange',()=>setMode(location.hash.slice(1)));
+setMode(location.hash.slice(1));
+connectRateFeed();
+</script>
+</body>
+</html>
